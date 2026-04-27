@@ -2,276 +2,1016 @@
 <html lang="ru">
 <head>
     <meta charset="UTF-8">
-    <title>Зомби-Кликер: RPG Edition</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>Z-Rogue: Ascendant | Босс Пышма + Адаптивное HP</title>
     <style>
+        * {
+            user-select: none;
+            box-sizing: border-box;
+        }
+
         :root {
+            --bg-dark: #0a0c10;
+            --card-bg: #111827;
+            --surface: #1e293b;
+            --border: #334155;
+            --slate: #94a3b8;
             --primary: #6366f1;
-            --secondary: #22c55e;
-            --bg: #0f172a;
-            --card: #1e293b;
-            --text: #f8fafc;
+            --primary-glow: #818cf8;
+            --emerald: #10b981;
             --health: #ef4444;
-            --side-width: 300px;
-            /* Редкость */
-            --common: #94a3b8;
+            --exp: #facc15;
+            --text: #f1f5f9;
+            --heal: #4ade80;
+            --common: #9ca3af;
             --rare: #3b82f6;
-            --legendary: #eab308;
+            --epic: #a855f7;
+            --legendary: #fbbf24;
+            --poison: #a3e635;
+            --poison-bg: #14532d;
         }
 
         body {
-            font-family: 'Segoe UI', sans-serif;
-            background-color: var(--bg);
-            color: var(--text);
             margin: 0;
-            height: 100vh;
+            min-height: 100vh;
+            background: radial-gradient(circle at 20% 30%, #0f172a, #020617);
+            font-family: 'Segoe UI', 'Poppins', system-ui, monospace;
+            color: var(--text);
             overflow: hidden;
             display: flex;
             justify-content: center;
             align-items: center;
+            position: relative;
         }
 
-        /* Кнопки управления меню */
-        .ui-btn {
-            position: fixed; top: 20px; z-index: 1000;
-            padding: 12px 20px; border: none; border-radius: 10px;
-            color: white; font-weight: bold; cursor: pointer;
-            box-shadow: 0 4px 15px rgba(0,0,0,0.3);
-            transition: 0.3s;
+        /* Газовый оверлей для босса */
+        .poison-overlay {
+            position: fixed;
+            inset: 0;
+            pointer-events: none;
+            background: radial-gradient(circle, transparent 60%, #22c55e20);
+            backdrop-filter: blur(2px);
+            z-index: 15;
+            transition: opacity 0.3s;
+            opacity: 0;
         }
-        #inv-toggle { left: 20px; background: var(--secondary); }
-        #shop-toggle { right: 20px; background: var(--primary); }
-        .ui-btn:hover { transform: scale(1.05); }
+        .poison-overlay.active {
+            opacity: 1;
+        }
 
-        /* Общий стиль боковых панелей */
+        .game-container {
+            width: 100vw;
+            height: 100vh;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .screen {
+            position: absolute;
+            inset: 0;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            background: radial-gradient(circle at center, #0b1120, #030712);
+            transition: opacity 0.2s;
+            opacity: 0;
+            pointer-events: none;
+            z-index: 10;
+        }
+
+        .screen.active {
+            opacity: 1;
+            pointer-events: auto;
+            z-index: 20;
+        }
+
+        .top-bar {
+            position: fixed;
+            top: 16px;
+            left: 16px;
+            right: 16px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 12px;
+            flex-wrap: wrap;
+            z-index: 50;
+            background: rgba(0, 0, 0, 0.5);
+            backdrop-filter: blur(8px);
+            padding: 10px 20px;
+            border-radius: 40px;
+            border: 1px solid var(--border);
+        }
+
+        .stat-bars {
+            display: flex;
+            gap: 20px;
+            background: rgba(0,0,0,0.4);
+            padding: 5px 15px;
+            border-radius: 32px;
+        }
+
+        .progress-bar {
+            width: 180px;
+            height: 18px;
+            background: #1e1f2e;
+            border-radius: 40px;
+            overflow: hidden;
+            border: 1px solid #475569;
+            position: relative;
+        }
+
+        .progress-fill {
+            height: 100%;
+            width: 0%;
+            transition: width 0.2s ease;
+        }
+
+        .progress-text {
+            position: absolute;
+            inset: 0;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 0.7rem;
+            font-weight: bold;
+            text-shadow: 0 0 3px black;
+        }
+
+        .btn {
+            background: var(--surface);
+            border: none;
+            padding: 6px 18px;
+            border-radius: 40px;
+            color: white;
+            font-weight: bold;
+            cursor: pointer;
+            transition: 0.1s linear;
+            font-size: 0.85rem;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.3);
+        }
+
+        .btn-primary { background: var(--primary); }
+        .btn-primary:hover { background: var(--primary-glow); transform: scale(0.97);}
+        .btn-danger { background: #b91c1c; }
+
+        .combat-zone {
+            text-align: center;
+            margin-top: 70px;
+        }
+
+        .monster-card {
+            background: rgba(0,0,0,0.5);
+            backdrop-filter: blur(12px);
+            border-radius: 48px;
+            padding: 20px 30px;
+            width: 380px;
+            margin: 0 auto;
+            border: 1px solid #4b5563;
+            box-shadow: 0 20px 35px -10px black;
+            transition: 0.2s;
+        }
+        .boss-card {
+            border: 2px solid var(--poison);
+            box-shadow: 0 0 20px #a3e63580;
+        }
+
+        .monster-img {
+            width: 160px;
+            cursor: pointer;
+            filter: drop-shadow(0 0 12px #ef4444aa);
+            transition: 0.08s linear;
+        }
+
+        .monster-img:active { transform: scale(0.96);}
+        .shake-animation { animation: monsterShake 0.2s ease-in-out 2; }
+        .miss-animation { animation: missPuff 0.3s ease-out; }
+
+        @keyframes monsterShake {
+            0% { transform: translateX(0px);}
+            25% { transform: translateX(-8px) rotate(-3deg);}
+            75% { transform: translateX(8px) rotate(3deg);}
+            100% { transform: translateX(0);}
+        }
+        @keyframes missPuff {
+            0% { opacity: 1; transform: scale(1);}
+            100% { opacity: 0; transform: scale(1.5) translateY(-30px);}
+        }
+
+        .floating-dmg {
+            position: fixed;
+            font-size: 1.5rem;
+            font-weight: 900;
+            pointer-events: none;
+            z-index: 200;
+            animation: floatUp 0.8s forwards;
+            text-shadow: 0 0 4px black;
+        }
+        @keyframes floatUp {
+            0% { opacity: 1; transform: translateY(0px) scale(1);}
+            100% { opacity: 0; transform: translateY(-85px) scale(1.1);}
+        }
+
         .sidebar {
-            position: fixed; top: 0; height: 100%; width: var(--side-width);
-            background: #020617; border: 2px solid #1e293b;
-            padding: 80px 20px 20px; box-sizing: border-box;
-            transition: 0.4s cubic-bezier(0.4, 0, 0.2, 1);
-            z-index: 900; overflow-y: auto;
+            position: fixed;
+            top: 0;
+            left: -380px;
+            width: 360px;
+            height: 100%;
+            background: #0f172ae6;
+            backdrop-filter: blur(20px);
+            border-right: 1px solid var(--primary);
+            padding: 80px 20px 30px;
+            transition: left 0.25s cubic-bezier(0.2, 0.9, 0.4, 1.1);
+            z-index: 200;
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+            overflow-y: auto;
         }
-        #inventory-sidebar { left: calc(-1 * var(--side-width)); border-radius: 0 20px 20px 0; }
-        #shop-sidebar { right: calc(-1 * var(--side-width)); border-radius: 20px 0 0 20px; }
-        
-        .sidebar.active { transform: translateX(0); }
-        #inventory-sidebar.active { transform: translateX(var(--side-width)); }
-        #shop-sidebar.active { transform: translateX(calc(-1 * var(--side-width))); }
 
-        /* Стили инвентаря */
-        .inventory-slot {
-            height: 90px; background: var(--card); border: 2px dashed #334155;
-            border-radius: 12px; margin-bottom: 15px; display: flex;
-            flex-direction: column; align-items: center; justify-content: center;
-            padding: 10px; text-align: center; font-size: 0.9rem;
+        .sidebar.open {
+            left: 0;
         }
-        .slot-active { border-style: solid; }
-        .item-common { border-color: var(--common); color: var(--common); }
-        .item-rare { border-color: var(--rare); color: var(--rare); }
-        .item-legendary { border-color: var(--legendary); color: var(--legendary); }
 
-        /* Стили магазина */
-        .upgrade-card {
-            background: var(--card); padding: 15px; border-radius: 12px;
-            margin-bottom: 15px; border: 1px solid #334155;
+        .equip-slot {
+            background: #0b1121;
+            border-radius: 20px;
+            padding: 12px;
+            border-left: 5px solid var(--primary);
         }
-        .buy-btn {
-            width: 100%; margin-top: 10px; padding: 8px; border: none;
-            border-radius: 6px; background: var(--primary); color: white;
-            cursor: pointer; font-weight: bold;
+
+        .combat-log {
+            background: #030712aa;
+            border-radius: 20px;
+            padding: 12px;
+            height: 180px;
+            overflow-y: auto;
+            font-size: 0.7rem;
+            font-family: monospace;
+            border: 1px solid var(--border);
+            margin-top: 10px;
         }
-        .buy-btn:disabled { opacity: 0.4; cursor: not-allowed; }
 
-        /* Игровая зона */
-        .game-area { text-align: center; z-index: 10; }
-        #monster-img { width: 320px; cursor: pointer; transition: 0.05s; }
-        #monster-img:active { transform: scale(0.92); }
-        #monster-img.defeated { opacity: 0; transform: translateY(30px); }
-
-        .health-container {
-            width: 300px; height: 20px; background: #1e293b;
-            border-radius: 10px; margin: 20px auto; overflow: hidden;
-            border: 2px solid #334155;
+        .combat-log p {
+            margin: 4px 0;
+            color: #cbd5e1;
         }
-        #hp-fill { width: 100%; height: 100%; background: var(--health); transition: 0.1s; }
 
-        .damage-text {
-            position: fixed; font-weight: 900; pointer-events: none;
-            animation: float 0.7s ease-out forwards; z-index: 2000;
+        .pause-tag {
+            position: fixed;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background: #000000aa;
+            padding: 16px 32px;
+            border-radius: 60px;
+            font-size: 3rem;
+            letter-spacing: 8px;
+            font-weight: bold;
+            backdrop-filter: blur(12px);
+            border: 2px solid var(--primary);
+            display: none;
+            z-index: 500;
+            pointer-events: none;
         }
-        @keyframes float { 0% { opacity: 1; } 100% { opacity: 0; transform: translateY(-100px) scale(1.5); } }
 
-        #loot-pop {
-            position: fixed; top: 80px; left: 50%; transform: translateX(-50%);
-            padding: 12px 25px; border-radius: 30px; font-weight: bold;
-            display: none; z-index: 1001; box-shadow: 0 0 20px rgba(0,0,0,0.5);
+        .perk-modal {
+            position: fixed;
+            inset: 0;
+            background: #000000cc;
+            backdrop-filter: blur(8px);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            z-index: 1000;
+            visibility: hidden;
+        }
+
+        .perk-modal.active {
+            visibility: visible;
+        }
+
+        .perk-card {
+            background: #111827e6;
+            border-radius: 32px;
+            padding: 24px;
+            width: 400px;
+            text-align: center;
+            border: 1px solid gold;
+        }
+
+        .perk-options {
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+            margin-top: 20px;
+        }
+
+        .perk-btn {
+            background: #1f2937;
+            padding: 12px;
+            border-radius: 40px;
+            cursor: pointer;
+            transition: 0.1s;
+            font-weight: bold;
+        }
+
+        .difficulty-tooltip {
+            position: fixed;
+            bottom: 12px;
+            right: 12px;
+            font-size: 0.65rem;
+            background: #00000066;
+            padding: 4px 8px;
+            border-radius: 20px;
+            cursor: help;
+            z-index: 100;
+        }
+        #poisonStatus {
+            margin-top: 10px;
+            font-size: 0.8rem;
+            background: #1e293b;
+            border-radius: 20px;
+            display: inline-block;
+            padding: 4px 12px;
+            color: #a3e635;
         }
     </style>
 </head>
 <body>
-
-    <button id="inv-toggle" class="ui-btn">Инвентарь (2)</button>
-    <button id="shop-toggle" class="ui-btn">Магазин</button>
-
-    <div id="loot-pop"></div>
-
-    <div id="inventory-sidebar" class="sidebar">
-        <h2 style="color: var(--secondary);">Снаряжение</h2>
-        <div id="slot-0" class="inventory-slot">Слот 1 (Пусто)</div>
-        <div id="slot-1" class="inventory-slot">Слот 2 (Пусто)</div>
-        <hr style="border: 0; border-top: 1px solid #1e293b; margin: 20px 0;">
-        <p>Клик: <span id="stat-click">1</span></p>
-        <p>Бонус: +<span id="stat-bonus">0</span></p>
-    </div>
-
-    <div id="shop-sidebar" class="sidebar">
-        <h2 style="color: var(--primary);">Магазин</h2>
-        <div class="upgrade-card">
-            <h3 style="margin:0">🧤 Перчатка</h3>
-            <p style="font-size:0.8rem; color:#94a3b8">+1 к урону</p>
-            <button class="buy-btn" onclick="buyUpgrade('click1')">Цена: 15</button>
-        </div>
-        <div class="upgrade-card">
-            <h3 style="margin:0">🚜 Косилка</h3>
-            <p style="font-size:0.8rem; color:#94a3b8">Автоклик: 5/сек</p>
-            <button class="buy-btn" onclick="buyUpgrade('auto5')">Цена: 500</button>
+<div class="game-container">
+    <div id="menuScreen" class="screen active">
+        <div style="text-align: center;">
+            <h1 style="font-size: 4rem; color: var(--primary); text-shadow: 0 0 15px #6366f1;">⚔️ Z-ROGUE ⚔️</h1>
+            <p style="color: var(--slate)">Адаптивное HP | Босс Пышма (Ядовитый газ) | 5 волн</p>
+            <button id="startBtn" class="btn btn-primary" style="margin-top: 30px; font-size: 1.5rem; padding: 12px 40px;">▶ НАЧАТЬ ПОХОД</button>
         </div>
     </div>
 
-    <div class="game-area">
-        <div style="font-size: 3.5rem; font-weight: bold; color: var(--secondary);">
-            <span id="brains-val">0</span> 🧠
+    <div id="gameScreen" class="screen">
+        <div class="top-bar">
+            <button id="toggleInvBtn" class="btn" style="background: #2d3a5e;">🎒 СТАТЫ/ЛОГ</button>
+            <div class="stat-bars">
+                <div class="progress-bar"><div id="hpFill" class="progress-fill" style="background: var(--health);"></div><div class="progress-text" id="hpText">100/100</div></div>
+                <div class="progress-bar"><div id="expFill" class="progress-fill" style="background: var(--exp);"></div><div class="progress-text" id="expText">LVL 1</div></div>
+            </div>
+            <button id="pauseBtn" class="btn">⏸ ПАУЗА</button>
         </div>
-        <div class="health-container">
-            <div id="hp-fill"></div>
+
+        <div class="combat-zone">
+            <div class="wave-text" id="waveInfo">ВОЛНА 1 [0/10]</div>
+            <h2 id="brainCount" style="margin: 8px 0;">🧠 0</h2>
+            <div class="monster-card" id="monsterCard">
+                <div class="progress-bar" style="width: 100%; margin-bottom: 8px;"><div id="monsterHpFill" class="progress-fill" style="background: #f97316;"></div><div class="progress-text" id="monsterHpText"></div></div>
+                <div id="mutationBadge" style="font-size: 0.7rem; background: #1e1b2e; border-radius: 30px; display: inline-block; padding: 2px 10px;">🌀 Обычный</div>
+                <div><img id="monsterImg" class="monster-img" src="https://cdn-icons-png.flaticon.com/512/6749/6749217.png" alt="monster"></div>
+                <div id="attackTimerLabel" style="font-size: 0.7rem; color: #b9c3d4;">⚔️ атака готовится...</div>
+            </div>
+            <div id="poisonStatus"></div>
         </div>
-        <img src="zombie.png" id="monster-img" alt="Zombie">
-        <p>Побеждено: <span id="count-val">0</span></p>
     </div>
 
-    <script>
-        let brains = 0;
-        let baseDmg = 1;
-        let autoDps = 0;
-        let defeated = 0;
-        let maxHp = 10;
-        let curHp = 10;
-        let inventory = [null, null];
+    <div id="sidebarPanel" class="sidebar">
+        <h3 style="margin-top: 0;">📊 ХАРАКТЕРИСТИКИ</h3>
+        <div><span>💪 СИЛА (STR): </span><span id="statStr">5</span> <button id="incStr" class="btn" style="padding: 2px 12px;">+1</button></div>
+        <div><span>❤️ ЖИВУЧЕСТЬ (VIT): </span><span id="statVit">5</span> <button id="incVit" class="btn" style="padding: 2px 12px;">+1</button></div>
+        <div><span>🍀 УДАЧА (LUK): </span><span id="statLuk">5</span> <button id="incLuk" class="btn" style="padding: 2px 12px;">+1</button></div>
+        <div><span>⭐ ОЧКИ: </span><span id="statPoints" style="color: gold;">0</span></div>
+        <hr>
+        <h4>⚔️ ЭКИПИРОВКА</h4>
+        <div class="equip-slot" id="weaponSlot">🗡️ Оружие: Без оружия</div>
+        <div class="equip-slot" id="armorSlot">🛡️ Броня: Нет брони</div>
+        <hr>
+        <h4>📜 ЛОГ БОЯ</h4>
+        <div id="combatLog" class="combat-log">
+            <p>✨ Добро пожаловать в Z-Rogue!</p>
+            <p>💀 HP врага подстраивается под твой урон.</p>
+            <p>💨 Босс Пышма появляется после каждой волны (всего 5 волн).</p>
+        </div>
+        <button id="closeSidebarBtn" class="btn btn-primary" style="margin-top: 20px;">ЗАКРЫТЬ</button>
+    </div>
 
-        const lootTable = {
-            common: [{n:"Кость", p:2, i:"🦴"}, {n:"Палка", p:3, i:"🥢"}, {n:"Камень", p:1, i:"🪨"}],
-            rare: [{n:"Топор", p:10, i:"🪓"}, {n:"Бита", p:15, i:"🏏"}, {n:"Нож", p:12, i:"🔪"}],
-            legendary: [{n:"Электрогитара", p:60, i:"🎸"}, {n:"Бензопила", p:100, i:"⚙️"}, {n:"Мозголом", p:150, i:"🔨"}]
-        };
+    <div id="perkModal" class="perk-modal">
+        <div class="perk-card">
+            <h2>✨ ВЫБЕРИ ПЕРК ✨</h2>
+            <div id="perkOptionsContainer" class="perk-options"></div>
+        </div>
+    </div>
 
-        const upgrades = {
-            click1: { price: 15, power: 1, type: 'click' },
-            auto5: { price: 500, power: 5, type: 'auto' }
-        };
+    <div id="pauseTag" class="pause-tag">⏸ ПАУЗА</div>
+    <div class="difficulty-tooltip" title="Скрытый параметр 'dynamic advantage' — адаптивная сложность">⚙️ adv: <span id="difficultyValue">1.00</span></div>
+    <div id="poisonOverlay" class="poison-overlay"></div>
+</div>
 
-        // UI логика
-        const toggle = (id) => document.getElementById(id).classList.toggle('active');
-        document.getElementById('inv-toggle').onclick = () => toggle('inventory-sidebar');
-        document.getElementById('shop-toggle').onclick = () => toggle('shop-sidebar');
+<script>
+    // ------------------- GAME STATE (Адаптивное HP на основе урона игрока + БОСС ПЫШМА) --------------------
+    const Game = {
+        player: {
+            hp: 100,
+            maxHp: 100,
+            level: 1,
+            exp: 0,
+            brains: 0,
+            statPoints: 0,
+            baseStats: { str: 5, vit: 5, luk: 5 },
+            perks: [],
+            equipment: { weapon: null, armor: null },
+            poison: { stacks: 0, duration: 0, lastTick: 0 }   // <--- ДОБАВЛЕНО состояние отравления
+        },
+        monster: {
+            hp: 80,
+            maxHp: 80,
+            damage: 7,
+            attackCooldown: 1800,
+            lastAttackTime: 0,
+            mutation: null,
+            isBoss: false,          // <--- ДОБАВЛЕНО флаг босса
+            bossPhase: 1            // <--- фаза босса (1,2,3)
+        },
+        wave: 1,
+        killsInWave: 0,
+        totalKills: 0,
+        isPaused: false,
+        isPerkSelecting: false,
+        difficultyFactor: 1.0,
+        hitsOnCurrentMonster: 0,
+        combatLogs: [],
+    };
 
-        const monster = document.getElementById('monster-img');
+    function addCombatLog(message, color = "#cbd5e1") {
+        Game.combatLogs.unshift(`[${new Date().toLocaleTimeString()}] ${message}`);
+        if (Game.combatLogs.length > 25) Game.combatLogs.pop();
+        const logDiv = document.getElementById("combatLog");
+        if (logDiv) logDiv.innerHTML = Game.combatLogs.map(msg => `<p style="color:${color};">${msg}</p>`).join('');
+    }
 
-        monster.onmousedown = (e) => {
-            const bonus = inventory.reduce((s, item) => s + (item ? item.p : 0), 0);
-            const total = baseDmg + bonus;
-            spawnDmg(total, e.clientX, e.clientY);
-            hit(total);
-        };
-
-        function hit(dmg) {
-            curHp -= dmg;
-            if (curHp <= 0) die();
-            update();
+    // ========== НОВЫЕ ФУНКЦИИ ДЛЯ БОССА (ЯД, ПРОМАХ, ФАЗЫ) ==========
+    function updatePoison(deltaTime) {
+        if (Game.player.poison.duration <= 0) {
+            Game.player.poison.stacks = 0;
+            document.getElementById("poisonStatus").innerHTML = "";
+            return;
         }
-
-        function die() {
-            brains += Math.ceil(maxHp / 3);
-            defeated++;
-            
-            // Шанс лута
-            const roll = Math.random() * 100;
-            if (roll < 2) drop('legendary');
-            else if (roll < 10) drop('rare');
-            else if (roll < 30) drop('common');
-
-            maxHp = Math.round(10 + Math.pow(defeated, 1.6) * 1.5);
-            curHp = maxHp;
-            
-            monster.classList.add('defeated');
-            setTimeout(() => monster.classList.remove('defeated'), 200);
+        Game.player.poison.duration -= deltaTime;
+        if (Game.player.poison.duration <= 0) {
+            Game.player.poison.stacks = 0;
+            document.getElementById("poisonStatus").innerHTML = "";
+            return;
         }
-
-        function drop(rarity) {
-            const list = lootTable[rarity];
-            const item = {...list[Math.floor(Math.random()*list.length)], r: rarity};
-            let slot = inventory.findIndex(s => s === null);
-            if (slot === -1) slot = Math.floor(Math.random()*2);
-            inventory[slot] = item;
-            
-            const pop = document.getElementById('loot-pop');
-            pop.innerHTML = `ВЫПАЛО: ${item.i} ${item.n} (+${item.p})`;
-            pop.style.background = `var(--${rarity})`;
-            pop.style.display = 'block';
-            setTimeout(() => pop.style.display = 'none', 2000);
-            updateInvUI();
+        let totalDamage = 0;
+        const nowSec = performance.now() / 1000;
+        while (Game.player.poison.lastTick + 1.0 <= nowSec && Game.player.poison.duration > 0) {
+            let tick = Math.max(1, Math.floor(Game.player.maxHp * (0.02 + 0.01 * Game.player.poison.stacks)));
+            totalDamage += tick;
+            Game.player.hp = Math.max(1, Game.player.hp - tick);
+            createFloatingText(`☠️ ${tick}`, window.innerWidth/2, 150, "#a3e635");
+            addCombatLog(`☠️ Яд: -${tick} HP`, "#a3e635");
+            Game.player.poison.lastTick += 1.0;
         }
+        if (totalDamage > 0) updateUI();
+        if (Game.player.hp <= 0) gameOver();
+        let poisonDiv = document.getElementById("poisonStatus");
+        poisonDiv.innerHTML = `☠️ ОТРАВЛЕНИЕ: ${Game.player.poison.stacks} ст. (${Game.player.poison.duration.toFixed(1)}с)`;
+        poisonDiv.style.display = "block";
+    }
 
-        function buyUpgrade(id) {
-            const u = upgrades[id];
-            if (brains >= u.price) {
-                brains -= u.price;
-                if (u.type === 'click') baseDmg += u.power;
-                if (u.type === 'auto') autoDps += u.power;
-                u.price = Math.round(u.price * 1.6);
-                update();
+    function applyPoison(stacks, durationSec) {
+        let newStacks = Math.min(3, Game.player.poison.stacks + stacks);
+        Game.player.poison.stacks = newStacks;
+        Game.player.poison.duration = durationSec;
+        if (Game.player.poison.duration > 0) Game.player.poison.lastTick = performance.now()/1000;
+        addCombatLog(`💨 Ядовитое облако! Отравление x${newStacks} на ${durationSec}с`, "#a3e635");
+        const overlay = document.getElementById("poisonOverlay");
+        overlay.classList.add("active");
+        setTimeout(() => overlay.classList.remove("active"), 800);
+    }
+
+    function getMissChance() {
+        let miss = 0.08 - (Game.player.baseStats.luk * 0.002);
+        return Math.min(0.3, Math.max(0.02, miss));
+    }
+
+    function computeBossHp() {
+        let playerDmg = calcPlayerDamage();
+        let targetHits = 40; // босс требует больше ударов
+        let waveBonus = 1 + (Game.wave - 1) * 0.1;
+        let globalBonus = 1 + (Game.totalKills / 500);
+        let hp = Math.floor(playerDmg * targetHits * waveBonus * globalBonus*3);
+        return Math.max(1500, hp);
+    }
+
+    function bossToxicAttack() {
+        if (Game.isPaused || Game.isPerkSelecting) return;
+        let currentHpPercent = (Game.monster.hp / Game.monster.maxHp) * 100;
+        let phase = 1;
+        if (currentHpPercent < 30) phase = 3;
+        else if (currentHpPercent < 60) phase = 2;
+        Game.monster.bossPhase = phase;
+        
+        let baseDamage = Math.floor(Game.player.maxHp * (0.05 + (phase-1)*0.02)); // 5%,7%,9%
+        let poisonStacks = phase;
+        let poisonDuration = 3 + (phase-1)*1.5;
+        Game.player.hp = Math.max(1, Game.player.hp - baseDamage);
+        createFloatingText(`💨 ${baseDamage}`, window.innerWidth/2, 200, "#a3e635");
+        addCombatLog(`💨 Пышма выпускает газ! -${baseDamage} HP`, "#ffb347");
+        applyPoison(poisonStacks, poisonDuration);
+        if (Game.player.hp <= 0) gameOver();
+        updateUI();
+        
+        const img = document.getElementById("monsterImg");
+        img.classList.add("shake-animation");
+        setTimeout(() => img.classList.remove("shake-animation"), 300);
+        let puff = document.createElement("div");
+        puff.innerText = "💨 ПЫХ!";
+        puff.style.position = "fixed";
+        puff.style.left = "50%";
+        puff.style.top = "40%";
+        puff.style.fontSize = "2rem";
+        puff.style.fontWeight = "bold";
+        puff.style.color = "#a3e635";
+        puff.style.textShadow = "0 0 5px black";
+        puff.style.pointerEvents = "none";
+        puff.style.zIndex = 300;
+        puff.style.animation = "floatUp 0.6s forwards";
+        document.body.appendChild(puff);
+        setTimeout(() => puff.remove(), 600);
+    }
+
+    function spawnBoss() {
+        Game.monster.isBoss = true;
+        Game.monster.mutation = null;
+        Game.monster.bossPhase = 1;
+        let newHp = computeBossHp();
+        Game.monster.maxHp = newHp;
+        Game.monster.hp = newHp;
+        Game.monster.damage = 0;
+        Game.monster.attackCooldown = 2800;
+        Game.monster.lastAttackTime = performance.now();
+        document.getElementById("monsterCard").classList.add("boss-card");
+        document.getElementById("mutationBadge").innerHTML = "💀 БОСС: ПЫШМА (Ядовитый ужас)";
+        document.getElementById("mutationBadge").style.background = "#14532d";
+        document.getElementById("monsterImg").src = "https://cdn-icons-png.flaticon.com/512/1998/1998619.png";
+        addCombatLog("💀 БОСС ПЫШМА появился! Осторожнее с ядовитым газом!", "#facc15");
+        updateUI();
+    }
+
+    function trySpawnBossAfterWave() {
+        if (Game.killsInWave >= 10) {
+            if (Game.wave <= 5) {
+                Game.killsInWave = 0;
+                Game.wave++;
+                if (Game.wave > 6) Game.wave = 6;
+                addCombatLog(`🌊 ВОЛНА ${Game.wave-1} пройдена! Появляется босс!`, "#facc15");
+                spawnBoss();
+                return true;
+            } else {
+                addCombatLog("🏆 ВЫ ПОБЕДИЛИ ВСЕХ БОССОВ! Игра завершена.", "#facc15");
+                setTimeout(() => alert("Поздравляем! Вы прошли игру!"), 100);
+                return true;
             }
         }
+        return false;
+    }
 
-        function spawnDmg(amt, x, y) {
-            const d = document.createElement('div');
-            d.className = 'damage-text';
-            d.textContent = `-${amt}`;
-            d.style.left = x + 'px'; d.style.top = y + 'px';
-            d.style.color = amt > 50 ? 'var(--legendary)' : (amt > 10 ? 'var(--rare)' : '#ef4444');
-            document.body.appendChild(d);
-            setTimeout(() => d.remove(), 700);
+    // ========== ОСТАЛЬНЫЕ ФУНКЦИИ (не изменены, только дополнены вызовами босса) ==========
+    function getWaveMultiplier() { return 1 + (Game.wave - 1) * 0.12; }
+
+    function calcPlayerDamage() {
+        let base = (Game.player.baseStats.str * 2.0) + (Game.player.equipment.weapon ? Game.player.equipment.weapon.damage : 0);
+        if (base > 200) base = 200 + (base - 200) * 0.5;
+        let bonus = 1.0;
+        Game.player.perks.forEach(p => { if (p.type === "damageBonus") bonus += p.value; });
+        return Math.max(5, Math.floor(base * bonus));
+    }
+
+    function getCritChance() { return Math.min(0.5, Game.player.baseStats.luk * 0.01); }
+    function getCritMultiplier() { 
+        let base = 1 + (Math.min(Game.player.baseStats.luk, 40) * 0.015);
+        Game.player.perks.forEach(p => { if (p.type === "critMult") base += p.value; });
+        return base;
+    }
+
+    function getExpNeeded() { return Math.floor(80 * Math.pow(Game.player.level, 1.3)); }
+
+    function computeEnemyMaxHp() {
+        let playerDamage = calcPlayerDamage();
+        if (playerDamage < 1) playerDamage = 10;
+        let targetHits = 10;
+        let waveBonus = 1 + (Game.wave - 1) * 0.025;
+        let killBonus = 1 + (Game.totalKills / 450);
+        killBonus = Math.min(killBonus, 1.5);
+        let intraWaveBonus = 1 + (Game.killsInWave * 0.04);
+        intraWaveBonus = Math.min(intraWaveBonus, 1.8);
+        let mutationBonus = (Game.monster.mutation && Game.monster.mutation.type === "Tank") ? 1.5 : 1.0;
+        let dynamic = Math.min(1.3, Math.max(0.7, Game.difficultyFactor));
+        let hitMultiplier = waveBonus * killBonus * intraWaveBonus * mutationBonus * dynamic;
+        let finalHits = Math.floor(targetHits * hitMultiplier);
+        finalHits = Math.min(14, Math.max(4, finalHits));
+        let rawHp = playerDamage * finalHits * 2;
+        let variance = 0.95 + Math.random() * 0.1;
+        let finalHp = Math.floor(rawHp * variance);
+        return Math.max(35, finalHp);
+    }
+
+    function computeEnemyDamage() {
+        let playerHpRef = Game.player.maxHp;
+        let basePercent = 0.07 + (Game.wave * 0.002);
+        let dmg = Math.floor(playerHpRef * basePercent);
+        dmg += Math.floor(Game.totalKills / 45);
+        if (Game.monster.mutation && Game.monster.mutation.type === "Frenzy") dmg = Math.floor(dmg * 0.85);
+        return Math.max(6, Math.min(45, dmg));
+    }
+
+    function computeEnemyAttackSpeed() {
+        let baseSpeed = 1800;
+        if (Game.monster.mutation && Game.monster.mutation.type === "Frenzy") return 950;
+        let waveSpeedBonus = 1 - Math.min(0.2, (Game.wave - 1) * 0.004);
+        return Math.floor(baseSpeed * waveSpeedBonus);
+    }
+
+    function rollMutation() {
+        if (Math.random() < 0.38) {
+            const types = ["Tank", "Frenzy", "Thorns"];
+            let chosen = types[Math.floor(Math.random() * types.length)];
+            return { type: chosen, reflect: chosen === "Thorns" ? 0.18 : 0 };
         }
+        return null;
+    }
 
-        setInterval(() => { if (autoDps > 0) hit(autoDps/10); }, 100);
-
-        function updateInvUI() {
-            inventory.forEach((item, i) => {
-                const s = document.getElementById(`slot-${i}`);
-                if (item) {
-                    s.className = `inventory-slot slot-active item-${item.r}`;
-                    s.innerHTML = `<strong>${item.i} ${item.n}</strong><br>+${item.p} урона`;
-                } else {
-                    s.className = 'inventory-slot';
-                    s.innerHTML = `Слот ${i+1} (Пусто)`;
-                }
-            });
-            document.getElementById('stat-bonus').textContent = inventory.reduce((s, item) => s + (item ? item.p : 0), 0);
+    function updateDifficultyAfterKill() {
+        let hits = Game.hitsOnCurrentMonster;
+        if (hits < 5) {
+            Game.difficultyFactor = Math.min(1.3, Game.difficultyFactor + 0.04);
+            addCombatLog(`⚖️ Адаптация: враг будет крепче (ударов: ${hits})`, "#facc15");
+        } else if (hits > 9) {
+            Game.difficultyFactor = Math.max(0.7, Game.difficultyFactor - 0.04);
+            addCombatLog(`⚖️ Адаптация: враг ослаблен (ударов: ${hits})`, "#facc15");
+        } else {
+            addCombatLog(`⚖️ Баланс стабилен (ударов: ${hits})`, "#a0aec0");
         }
+        document.getElementById("difficultyValue").innerText = Game.difficultyFactor.toFixed(2);
+    }
 
-        function update() {
-            document.getElementById('brains-val').textContent = Math.floor(brains);
-            document.getElementById('count-val').textContent = defeated;
-            document.getElementById('stat-click').textContent = baseDmg;
-            document.getElementById('hp-fill').style.width = (curHp/maxHp)*100 + '%';
+    function applyLifesteal(enemyMaxHp) {
+        let healAmount = Math.floor(enemyMaxHp * 0.12);
+        let maxHealCap = Math.floor(Game.player.maxHp * 0.3);
+        let finalHeal = Math.min(healAmount, maxHealCap);
+        if (finalHeal <= 0) return;
+        let oldHp = Game.player.hp;
+        Game.player.hp = Math.min(Game.player.maxHp, Game.player.hp + finalHeal);
+        let healed = Game.player.hp - oldHp;
+        if (healed > 0) {
+            createFloatingText(`+${healed} ❤️`, window.innerWidth/2, 250, "#4ade80");
+            addCombatLog(`💚 Восстановление +${healed} HP (Lifesteal)`, "#4ade80");
+        }
+        updateUI();
+    }
+
+    function spawnNormalEnemy() {
+        Game.monster.isBoss = false;
+        Game.monster.mutation = rollMutation();
+        let newMaxHp = computeEnemyMaxHp();
+        Game.monster.maxHp = newMaxHp;
+        Game.monster.hp = newMaxHp;
+        Game.monster.damage = computeEnemyDamage();
+        Game.monster.attackCooldown = computeEnemyAttackSpeed();
+        Game.monster.lastAttackTime = performance.now();
+        Game.hitsOnCurrentMonster = 0;
+        document.getElementById("monsterCard").classList.remove("boss-card");
+        let mutStr = Game.monster.mutation ? ` [${Game.monster.mutation.type}]` : "";
+        document.getElementById("mutationBadge").innerHTML = `🌀 Враг${mutStr}`;
+        document.getElementById("mutationBadge").style.background = "#1e1b2e";
+        document.getElementById("monsterImg").src = "https://cdn-icons-png.flaticon.com/512/6749/6749217.png";
+        addCombatLog(`🐉 Новый враг: ${Game.monster.maxHp} HP, урон ${Game.monster.damage}${mutStr}`, "#94a3b8");
+        updateUI();
+    }
+
+    function monsterAttackAction() {
+        if (Game.isPaused || Game.isPerkSelecting) return;
+        if (Game.monster.isBoss) {
+            bossToxicAttack();
+            Game.monster.lastAttackTime = performance.now();
+        } else {
+            let dmg = Game.monster.damage;
+            Game.player.hp = Math.max(0, Game.player.hp - dmg);
+            createFloatingText(`-${dmg}`, window.innerWidth/2, 180, "#ff6666");
+            addCombatLog(`😈 Монстр атакует: -${dmg} HP`, "#ff8888");
+            const img = document.getElementById("monsterImg");
+            img.classList.add("shake-animation");
+            setTimeout(() => img.classList.remove("shake-animation"), 300);
+            if (Game.player.hp <= 0) gameOver();
+            updateUI();
+            Game.monster.lastAttackTime = performance.now();
+        }
+    }
+
+    function playerAttack(event) {
+        if (Game.isPaused || Game.isPerkSelecting) return;
+        // Промах против босса
+        let miss = false;
+        if (Game.monster.isBoss) {
+            let missChance = getMissChance();
+            if (Math.random() < missChance) miss = true;
+        }
+        if (miss) {
+            createFloatingText("💨 ПРОМАХ!", event?.clientX || 300, event?.clientY || 280, "#a3e635");
+            addCombatLog(`💨 Облако газа помешало попасть! Промах.`, "#ffb347");
+            let puffDiv = document.createElement("div");
+            puffDiv.innerText = "💨 ПУК! ПРОМАХ!";
+            puffDiv.style.position = "fixed";
+            puffDiv.style.left = (event?.clientX || 300) + "px";
+            puffDiv.style.top = (event?.clientY || 280) + "px";
+            puffDiv.style.color = "#a3e635";
+            puffDiv.style.fontWeight = "bold";
+            puffDiv.style.pointerEvents = "none";
+            puffDiv.style.animation = "missPuff 0.5s forwards";
+            document.body.appendChild(puffDiv);
+            setTimeout(() => puffDiv.remove(), 500);
+            updateUI();
+            return;
+        }
+        
+        Game.hitsOnCurrentMonster++;
+        let dmg = calcPlayerDamage();
+        let isCrit = Math.random() < getCritChance();
+        if (isCrit) dmg = Math.floor(dmg * getCritMultiplier());
+        Game.monster.hp -= dmg;
+        createFloatingText(`${isCrit ? "💥 " + dmg : dmg}`, event?.clientX || 300, event?.clientY || 280, isCrit ? "#facc15" : "white");
+        addCombatLog(`⚔️ Вы нанесли ${dmg} урона${isCrit ? " (крит)" : ""} | Осталось HP: ${Math.max(0, Game.monster.hp)}/${Game.monster.maxHp}`, "#e2e8f0");
+        
+        if (Game.monster.mutation && Game.monster.mutation.reflect > 0 && !Game.monster.isBoss) {
+            let reflectDmg = Math.floor(dmg * Game.monster.mutation.reflect);
+            if (reflectDmg > 0) {
+                Game.player.hp = Math.max(0, Game.player.hp - reflectDmg);
+                createFloatingText(`🌵${reflectDmg}`, window.innerWidth/2, 120, "#ffa500");
+                addCombatLog(`🌵 Шипы отразили ${reflectDmg} урона!`, "#ffa500");
+            }
+        }
+        
+        if (Game.monster.hp <= 0) {
+            const enemyMaxHp = Game.monster.maxHp;
+            applyLifesteal(enemyMaxHp);
+            Game.totalKills++;
             
-            const btns = document.querySelectorAll('.buy-btn');
-            Object.keys(upgrades).forEach((id, i) => {
-                btns[i].textContent = `Цена: ${upgrades[id].price}`;
-                btns[i].disabled = brains < upgrades[id].price;
-            });
+            let rewardBrains = Game.monster.isBoss ? 50 : (10 + Game.wave);
+            let expGain = Game.monster.isBoss ? 150 : (28 + Math.floor(Game.wave * 1.2));
+            Game.player.brains += rewardBrains;
+            Game.player.exp += expGain;
+            addCombatLog(`🏆 ${Game.monster.isBoss ? "БОСС УБИТ!" : "Убийство!"} +${rewardBrains}🧠 +${expGain} опыта`, "#facc15");
+            
+            if (Game.monster.isBoss) {
+                Game.killsInWave = 0;
+                if (Game.wave <= 5) {
+                    spawnNormalEnemy();
+                } else {
+                    addCombatLog("ФИНАЛ! Вы победили.", "gold");
+                    setTimeout(() => alert("Победа! Игра завершена."), 100);
+                    return;
+                }
+            } else {
+                Game.killsInWave++;
+                let bossSpawned = trySpawnBossAfterWave();
+                if (!bossSpawned) spawnNormalEnemy();
+            }
+            checkLevelUp();
+            updateUI();
+            return;
         }
+        updateUI();
+    }
 
-        update();
-        updateInvUI();
-    </script>
+    function dropLoot() { /* без изменений */ 
+        let rarityRoll = Math.random();
+        let rarity = "Common";
+        let mult = 1.0;
+        if (rarityRoll < 0.05) { rarity = "Legendary"; mult = 1.5; }
+        else if (rarityRoll < 0.15) { rarity = "Epic"; mult = 1.35; }
+        else if (rarityRoll < 0.35) { rarity = "Rare"; mult = 1.2; }
+        const isWeapon = Math.random() > 0.5;
+        if (isWeapon) {
+            let baseDmg = 9 + Game.wave * 0.9 + (Game.totalKills / 30);
+            let dmgVal = Math.floor(baseDmg * mult);
+            let newWeapon = { name: `${rarity} Оружие`, damage: dmgVal, rarity: rarity };
+            if (!Game.player.equipment.weapon || newWeapon.damage > Game.player.equipment.weapon.damage) {
+                Game.player.equipment.weapon = newWeapon;
+                createFloatingText(`✨ ${rarity} ОРУЖИЕ!`, 400, 300, "#facc15");
+                addCombatLog(`🎁 Добыто ${rarity} оружие +${dmgVal} урона`, "#a78bfa");
+            }
+        } else {
+            let baseHp = 28 + Game.wave * 1.5 + (Game.totalKills / 25);
+            let hpVal = Math.floor(baseHp * mult);
+            let newArmor = { name: `${rarity} Броня`, hpBonus: hpVal, rarity: rarity };
+            if (!Game.player.equipment.armor || newArmor.hpBonus > Game.player.equipment.armor.hpBonus) {
+                Game.player.equipment.armor = newArmor;
+                createFloatingText(`🛡️ ${rarity} БРОНЯ`, 400, 300, "#6ee7b7");
+                recalcMaxHp();
+                addCombatLog(`🎁 Добыта ${rarity} броня +${hpVal} HP`, "#a78bfa");
+            }
+        }
+        updateUI();
+    }
+
+    function recalcMaxHp() {
+        let base = 110 + (Game.player.baseStats.vit * 22);
+        let armorBonus = Game.player.equipment.armor ? Game.player.equipment.armor.hpBonus : 0;
+        let perkBonus = 0;
+        Game.player.perks.forEach(p => { if (p.type === "maxHpBonus") perkBonus += Math.floor(Game.player.maxHp * p.value); if (p.type === "flatHp") perkBonus += p.value; });
+        let newMax = base + armorBonus + perkBonus;
+        Game.player.maxHp = Math.max(40, newMax);
+        if (Game.player.hp > Game.player.maxHp) Game.player.hp = Game.player.maxHp;
+        updateUI();
+    }
+
+    function checkLevelUp() {
+        let needed = getExpNeeded();
+        while (Game.player.exp >= needed) {
+            Game.player.level++;
+            Game.player.statPoints += 3;
+            Game.player.exp -= needed;
+            needed = getExpNeeded();
+            recalcMaxHp();
+            Game.player.hp = Game.player.maxHp;
+            addCombatLog(`⭐ УРОВЕНЬ ${Game.player.level}! +3 очка характеристик`, "#facc15");
+            if (Game.player.level % 3 === 0) showPerkSelection();
+        }
+        updateUI();
+    }
+
+    const perkLibrary = [
+        { name: "💢 Удар титана", desc: "+12% к урону", effect: { type: "damageBonus", value: 0.12 } },
+        { name: "🌿 Живучесть", desc: "+10% к макс. здоровью", effect: { type: "maxHpBonus", value: 0.10 } },
+        { name: "🍀 Удача изгоя", desc: "+5 к удаче", effect: { type: "addLuck", value: 5 } },
+        { name: "⚡ Свирепость", desc: "+2 силы (STR)", effect: { type: "addStr", value: 2 } },
+        { name: "❤️ Сердце воина", desc: "+30 макс. HP", effect: { type: "flatHp", value: 30 } },
+        { name: "🔪 Кровавая жатва", desc: "+12% крит урон", effect: { type: "critMult", value: 0.12 } },
+    ];
+
+    function showPerkSelection() {
+        Game.isPerkSelecting = true;
+        Game.isPaused = true;
+        document.getElementById("pauseTag").style.display = "block";
+        const modal = document.getElementById("perkModal");
+        modal.classList.add("active");
+        const shuffled = [...perkLibrary].sort(() => 0.5 - Math.random());
+        const options = shuffled.slice(0, 3);
+        const container = document.getElementById("perkOptionsContainer");
+        container.innerHTML = "";
+        options.forEach(opt => {
+            const btn = document.createElement("div");
+            btn.className = "perk-btn";
+            btn.innerHTML = `<strong>${opt.name}</strong><br><span style="font-size:0.7rem;">${opt.desc}</span>`;
+            btn.onclick = () => {
+                applyPerk(opt.effect);
+                modal.classList.remove("active");
+                Game.isPerkSelecting = false;
+                Game.isPaused = false;
+                document.getElementById("pauseTag").style.display = "none";
+                updateUI();
+            };
+            container.appendChild(btn);
+        });
+    }
+
+    function applyPerk(effect) {
+        switch (effect.type) {
+            case "damageBonus": Game.player.perks.push({ type: "damageBonus", value: effect.value }); break;
+            case "maxHpBonus": Game.player.maxHp = Math.floor(Game.player.maxHp * (1 + effect.value)); Game.player.hp = Game.player.maxHp; break;
+            case "addLuck": Game.player.baseStats.luk += effect.value; break;
+            case "addStr": Game.player.baseStats.str += effect.value; break;
+            case "flatHp": Game.player.maxHp += effect.value; Game.player.hp += effect.value; break;
+            case "critMult": Game.player.perks.push({ type: "critMult", value: effect.value }); break;
+            default: break;
+        }
+        recalcMaxHp();
+        updateUI();
+        addCombatLog(`✨ Выбран перк: ${effect.type}`, "#c084fc");
+    }
+
+    function addStat(stat) {
+        if (Game.isPerkSelecting) return;
+        if (Game.player.statPoints > 0) {
+            Game.player.baseStats[stat]++;
+            Game.player.statPoints--;
+            if (stat === "vit") recalcMaxHp();
+            updateUI();
+            addCombatLog(`📈 +1 ${stat.toUpperCase()} (теперь ${Game.player.baseStats[stat]})`, "#86efac");
+        }
+    }
+
+    function updateUI() {
+        const p = Game.player;
+        const m = Game.monster;
+        document.getElementById("hpFill").style.width = `${(p.hp / p.maxHp) * 100}%`;
+        document.getElementById("hpText").innerHTML = `${Math.ceil(p.hp)}/${p.maxHp}`;
+        let expNeeded = getExpNeeded();
+        let expPercent = (p.exp / expNeeded) * 100;
+        document.getElementById("expFill").style.width = `${expPercent}%`;
+        document.getElementById("expText").innerHTML = `LVL ${p.level}`;
+        document.getElementById("brainCount").innerHTML = `🧠 ${p.brains}`;
+        let waveDisplay = `ВОЛНА ${Game.wave} [${Game.killsInWave}/10] | Убито всего: ${Game.totalKills}`;
+        if (Game.monster.isBoss) waveDisplay += " ⚠️ БОСС АКТИВЕН!";
+        document.getElementById("waveInfo").innerHTML = waveDisplay;
+        let monsterHpPercent = (m.hp / m.maxHp) * 100;
+        document.getElementById("monsterHpFill").style.width = `${monsterHpPercent}%`;
+        document.getElementById("monsterHpText").innerHTML = `${Math.max(0, Math.ceil(m.hp))} / ${Math.ceil(m.maxHp)}`;
+        let dmgShow = calcPlayerDamage();
+        let missText = Game.monster.isBoss ? ` | промах: ${Math.floor(getMissChance()*100)}%` : "";
+        document.getElementById("attackTimerLabel").innerHTML = `🗡️ Урон: ${dmgShow} | крит: ${Math.floor(getCritChance()*100)}%${missText}`;
+        document.getElementById("statStr").innerText = p.baseStats.str;
+        document.getElementById("statVit").innerText = p.baseStats.vit;
+        document.getElementById("statLuk").innerText = p.baseStats.luk;
+        document.getElementById("statPoints").innerText = p.statPoints;
+        let weaponTxt = p.equipment.weapon ? `${p.equipment.weapon.name} (+${p.equipment.weapon.damage}) [${p.equipment.weapon.rarity}]` : "🗡️ Без оружия";
+        let armorTxt = p.equipment.armor ? `${p.equipment.armor.name} (+${p.equipment.armor.hpBonus} HP) [${p.equipment.armor.rarity}]` : "🛡️ Нет брони";
+        document.getElementById("weaponSlot").innerHTML = `⚔️ Оружие: ${weaponTxt}`;
+        document.getElementById("armorSlot").innerHTML = `🛡️ Броня: ${armorTxt}`;
+    }
+
+    function updateMutationUI() { /* не используется для босса, но оставлено */
+        if (Game.monster.isBoss) return;
+        const mut = Game.monster.mutation;
+        let badge = document.getElementById("mutationBadge");
+        if (!mut) badge.innerHTML = "🌀 Обычный";
+        else if (mut.type === "Tank") badge.innerHTML = "🛡️ МУТАЦИЯ: ТАНК";
+        else if (mut.type === "Frenzy") badge.innerHTML = "⚡ МУТАЦИЯ: ЯРОСТЬ";
+        else if (mut.type === "Thorns") badge.innerHTML = "🌵 МУТАЦИЯ: ШИПЫ";
+    }
+
+    function createFloatingText(msg, x, y, color) {
+        const div = document.createElement("div");
+        div.className = "floating-dmg";
+        div.innerText = msg;
+        div.style.left = x + "px";
+        div.style.top = y + "px";
+        div.style.color = color;
+        document.body.appendChild(div);
+        setTimeout(() => div.remove(), 800);
+    }
+
+    let lastPoisonUpdate = 0;
+    function gameLoop(now) {
+        requestAnimationFrame(gameLoop);
+        if (Game.isPaused || Game.isPerkSelecting) return;
+        if (!Game.monster?.lastAttackTime) return;
+        // Обновление яда
+        if (lastPoisonUpdate === 0) lastPoisonUpdate = now;
+        let delta = Math.min(0.1, (now - lastPoisonUpdate) / 1000);
+        if (delta > 0) updatePoison(delta);
+        lastPoisonUpdate = now;
+        
+        let elapsed = now - Game.monster.lastAttackTime;
+        if (elapsed >= Game.monster.attackCooldown) {
+            monsterAttackAction();
+            Game.monster.lastAttackTime = now;
+        }
+        let leftSec = ((Game.monster.attackCooldown - elapsed) / 1000).toFixed(1);
+        if (leftSec > 0) document.getElementById("attackTimerLabel").innerHTML = `⚔️ Атака через ${leftSec}с | урон: ${calcPlayerDamage()}${Game.monster.isBoss ? ` | промах: ${Math.floor(getMissChance()*100)}%` : ""}`;
+    }
+
+    function gameOver() {
+        addCombatLog(`💀 ГИБЕЛЬ! Собрано мозгов: ${Game.player.brains}`, "#ff4444");
+        setTimeout(() => {
+            alert(`💀 ГИБЕЛЬ! Вы собрали ${Game.player.brains} мозгов. Перезапуск...`);
+            location.reload();
+        }, 50);
+    }
+
+    function startGame() {
+        document.getElementById("menuScreen").classList.remove("active");
+        document.getElementById("gameScreen").classList.add("active");
+        Game.player.hp = 130;
+        Game.player.maxHp = 130;
+        Game.player.exp = 0;
+        Game.player.level = 1;
+        Game.wave = 1;
+        Game.killsInWave = 0;
+        Game.totalKills = 0;
+        Game.player.brains = 0;
+        Game.player.perks = [];
+        Game.player.equipment = { weapon: null, armor: null };
+        Game.player.baseStats = { str: 5, vit: 5, luk: 5 };
+        Game.player.statPoints = 0;
+        Game.player.poison = { stacks: 0, duration: 0, lastTick: 0 };
+        Game.difficultyFactor = 1.0;
+        Game.isPaused = false;
+        Game.isPerkSelecting = false;
+        recalcMaxHp();
+        spawnNormalEnemy();
+        updateUI();
+        addCombatLog("⚔️ Приключение началось! После каждой волны появляется босс ПЫШМА.", "#a5f3fc");
+        requestAnimationFrame(gameLoop);
+    }
+
+    document.getElementById("startBtn").onclick = startGame;
+    document.getElementById("monsterImg").onclick = (e) => playerAttack(e);
+    document.getElementById("pauseBtn").onclick = () => { Game.isPaused = !Game.isPaused; document.getElementById("pauseTag").style.display = Game.isPaused ? "flex" : "none"; };
+    document.getElementById("toggleInvBtn").onclick = () => document.getElementById("sidebarPanel").classList.toggle("open");
+    document.getElementById("closeSidebarBtn").onclick = () => document.getElementById("sidebarPanel").classList.remove("open");
+    document.getElementById("incStr").onclick = () => addStat("str");
+    document.getElementById("incVit").onclick = () => addStat("vit");
+    document.getElementById("incLuk").onclick = () => addStat("luk");
+</script>
 </body>
 </html>
