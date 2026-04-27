@@ -1,0 +1,277 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <title>Зомби-Кликер: RPG Edition</title>
+    <style>
+        :root {
+            --primary: #6366f1;
+            --secondary: #22c55e;
+            --bg: #0f172a;
+            --card: #1e293b;
+            --text: #f8fafc;
+            --health: #ef4444;
+            --side-width: 300px;
+            /* Редкость */
+            --common: #94a3b8;
+            --rare: #3b82f6;
+            --legendary: #eab308;
+        }
+
+        body {
+            font-family: 'Segoe UI', sans-serif;
+            background-color: var(--bg);
+            color: var(--text);
+            margin: 0;
+            height: 100vh;
+            overflow: hidden;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+
+        /* Кнопки управления меню */
+        .ui-btn {
+            position: fixed; top: 20px; z-index: 1000;
+            padding: 12px 20px; border: none; border-radius: 10px;
+            color: white; font-weight: bold; cursor: pointer;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.3);
+            transition: 0.3s;
+        }
+        #inv-toggle { left: 20px; background: var(--secondary); }
+        #shop-toggle { right: 20px; background: var(--primary); }
+        .ui-btn:hover { transform: scale(1.05); }
+
+        /* Общий стиль боковых панелей */
+        .sidebar {
+            position: fixed; top: 0; height: 100%; width: var(--side-width);
+            background: #020617; border: 2px solid #1e293b;
+            padding: 80px 20px 20px; box-sizing: border-box;
+            transition: 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+            z-index: 900; overflow-y: auto;
+        }
+        #inventory-sidebar { left: calc(-1 * var(--side-width)); border-radius: 0 20px 20px 0; }
+        #shop-sidebar { right: calc(-1 * var(--side-width)); border-radius: 20px 0 0 20px; }
+        
+        .sidebar.active { transform: translateX(0); }
+        #inventory-sidebar.active { transform: translateX(var(--side-width)); }
+        #shop-sidebar.active { transform: translateX(calc(-1 * var(--side-width))); }
+
+        /* Стили инвентаря */
+        .inventory-slot {
+            height: 90px; background: var(--card); border: 2px dashed #334155;
+            border-radius: 12px; margin-bottom: 15px; display: flex;
+            flex-direction: column; align-items: center; justify-content: center;
+            padding: 10px; text-align: center; font-size: 0.9rem;
+        }
+        .slot-active { border-style: solid; }
+        .item-common { border-color: var(--common); color: var(--common); }
+        .item-rare { border-color: var(--rare); color: var(--rare); }
+        .item-legendary { border-color: var(--legendary); color: var(--legendary); }
+
+        /* Стили магазина */
+        .upgrade-card {
+            background: var(--card); padding: 15px; border-radius: 12px;
+            margin-bottom: 15px; border: 1px solid #334155;
+        }
+        .buy-btn {
+            width: 100%; margin-top: 10px; padding: 8px; border: none;
+            border-radius: 6px; background: var(--primary); color: white;
+            cursor: pointer; font-weight: bold;
+        }
+        .buy-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+
+        /* Игровая зона */
+        .game-area { text-align: center; z-index: 10; }
+        #monster-img { width: 320px; cursor: pointer; transition: 0.05s; }
+        #monster-img:active { transform: scale(0.92); }
+        #monster-img.defeated { opacity: 0; transform: translateY(30px); }
+
+        .health-container {
+            width: 300px; height: 20px; background: #1e293b;
+            border-radius: 10px; margin: 20px auto; overflow: hidden;
+            border: 2px solid #334155;
+        }
+        #hp-fill { width: 100%; height: 100%; background: var(--health); transition: 0.1s; }
+
+        .damage-text {
+            position: fixed; font-weight: 900; pointer-events: none;
+            animation: float 0.7s ease-out forwards; z-index: 2000;
+        }
+        @keyframes float { 0% { opacity: 1; } 100% { opacity: 0; transform: translateY(-100px) scale(1.5); } }
+
+        #loot-pop {
+            position: fixed; top: 80px; left: 50%; transform: translateX(-50%);
+            padding: 12px 25px; border-radius: 30px; font-weight: bold;
+            display: none; z-index: 1001; box-shadow: 0 0 20px rgba(0,0,0,0.5);
+        }
+    </style>
+</head>
+<body>
+
+    <button id="inv-toggle" class="ui-btn">Инвентарь (2)</button>
+    <button id="shop-toggle" class="ui-btn">Магазин</button>
+
+    <div id="loot-pop"></div>
+
+    <div id="inventory-sidebar" class="sidebar">
+        <h2 style="color: var(--secondary);">Снаряжение</h2>
+        <div id="slot-0" class="inventory-slot">Слот 1 (Пусто)</div>
+        <div id="slot-1" class="inventory-slot">Слот 2 (Пусто)</div>
+        <hr style="border: 0; border-top: 1px solid #1e293b; margin: 20px 0;">
+        <p>Клик: <span id="stat-click">1</span></p>
+        <p>Бонус: +<span id="stat-bonus">0</span></p>
+    </div>
+
+    <div id="shop-sidebar" class="sidebar">
+        <h2 style="color: var(--primary);">Магазин</h2>
+        <div class="upgrade-card">
+            <h3 style="margin:0">🧤 Перчатка</h3>
+            <p style="font-size:0.8rem; color:#94a3b8">+1 к урону</p>
+            <button class="buy-btn" onclick="buyUpgrade('click1')">Цена: 15</button>
+        </div>
+        <div class="upgrade-card">
+            <h3 style="margin:0">🚜 Косилка</h3>
+            <p style="font-size:0.8rem; color:#94a3b8">Автоклик: 5/сек</p>
+            <button class="buy-btn" onclick="buyUpgrade('auto5')">Цена: 500</button>
+        </div>
+    </div>
+
+    <div class="game-area">
+        <div style="font-size: 3.5rem; font-weight: bold; color: var(--secondary);">
+            <span id="brains-val">0</span> 🧠
+        </div>
+        <div class="health-container">
+            <div id="hp-fill"></div>
+        </div>
+        <img src="zombie.png" id="monster-img" alt="Zombie">
+        <p>Побеждено: <span id="count-val">0</span></p>
+    </div>
+
+    <script>
+        let brains = 0;
+        let baseDmg = 1;
+        let autoDps = 0;
+        let defeated = 0;
+        let maxHp = 10;
+        let curHp = 10;
+        let inventory = [null, null];
+
+        const lootTable = {
+            common: [{n:"Кость", p:2, i:"🦴"}, {n:"Палка", p:3, i:"🥢"}, {n:"Камень", p:1, i:"🪨"}],
+            rare: [{n:"Топор", p:10, i:"🪓"}, {n:"Бита", p:15, i:"🏏"}, {n:"Нож", p:12, i:"🔪"}],
+            legendary: [{n:"Электрогитара", p:60, i:"🎸"}, {n:"Бензопила", p:100, i:"⚙️"}, {n:"Мозголом", p:150, i:"🔨"}]
+        };
+
+        const upgrades = {
+            click1: { price: 15, power: 1, type: 'click' },
+            auto5: { price: 500, power: 5, type: 'auto' }
+        };
+
+        // UI логика
+        const toggle = (id) => document.getElementById(id).classList.toggle('active');
+        document.getElementById('inv-toggle').onclick = () => toggle('inventory-sidebar');
+        document.getElementById('shop-toggle').onclick = () => toggle('shop-sidebar');
+
+        const monster = document.getElementById('monster-img');
+
+        monster.onmousedown = (e) => {
+            const bonus = inventory.reduce((s, item) => s + (item ? item.p : 0), 0);
+            const total = baseDmg + bonus;
+            spawnDmg(total, e.clientX, e.clientY);
+            hit(total);
+        };
+
+        function hit(dmg) {
+            curHp -= dmg;
+            if (curHp <= 0) die();
+            update();
+        }
+
+        function die() {
+            brains += Math.ceil(maxHp / 3);
+            defeated++;
+            
+            // Шанс лута
+            const roll = Math.random() * 100;
+            if (roll < 2) drop('legendary');
+            else if (roll < 10) drop('rare');
+            else if (roll < 30) drop('common');
+
+            maxHp = Math.round(10 + Math.pow(defeated, 1.6) * 1.5);
+            curHp = maxHp;
+            
+            monster.classList.add('defeated');
+            setTimeout(() => monster.classList.remove('defeated'), 200);
+        }
+
+        function drop(rarity) {
+            const list = lootTable[rarity];
+            const item = {...list[Math.floor(Math.random()*list.length)], r: rarity};
+            let slot = inventory.findIndex(s => s === null);
+            if (slot === -1) slot = Math.floor(Math.random()*2);
+            inventory[slot] = item;
+            
+            const pop = document.getElementById('loot-pop');
+            pop.innerHTML = `ВЫПАЛО: ${item.i} ${item.n} (+${item.p})`;
+            pop.style.background = `var(--${rarity})`;
+            pop.style.display = 'block';
+            setTimeout(() => pop.style.display = 'none', 2000);
+            updateInvUI();
+        }
+
+        function buyUpgrade(id) {
+            const u = upgrades[id];
+            if (brains >= u.price) {
+                brains -= u.price;
+                if (u.type === 'click') baseDmg += u.power;
+                if (u.type === 'auto') autoDps += u.power;
+                u.price = Math.round(u.price * 1.6);
+                update();
+            }
+        }
+
+        function spawnDmg(amt, x, y) {
+            const d = document.createElement('div');
+            d.className = 'damage-text';
+            d.textContent = `-${amt}`;
+            d.style.left = x + 'px'; d.style.top = y + 'px';
+            d.style.color = amt > 50 ? 'var(--legendary)' : (amt > 10 ? 'var(--rare)' : '#ef4444');
+            document.body.appendChild(d);
+            setTimeout(() => d.remove(), 700);
+        }
+
+        setInterval(() => { if (autoDps > 0) hit(autoDps/10); }, 100);
+
+        function updateInvUI() {
+            inventory.forEach((item, i) => {
+                const s = document.getElementById(`slot-${i}`);
+                if (item) {
+                    s.className = `inventory-slot slot-active item-${item.r}`;
+                    s.innerHTML = `<strong>${item.i} ${item.n}</strong><br>+${item.p} урона`;
+                } else {
+                    s.className = 'inventory-slot';
+                    s.innerHTML = `Слот ${i+1} (Пусто)`;
+                }
+            });
+            document.getElementById('stat-bonus').textContent = inventory.reduce((s, item) => s + (item ? item.p : 0), 0);
+        }
+
+        function update() {
+            document.getElementById('brains-val').textContent = Math.floor(brains);
+            document.getElementById('count-val').textContent = defeated;
+            document.getElementById('stat-click').textContent = baseDmg;
+            document.getElementById('hp-fill').style.width = (curHp/maxHp)*100 + '%';
+            
+            const btns = document.querySelectorAll('.buy-btn');
+            Object.keys(upgrades).forEach((id, i) => {
+                btns[i].textContent = `Цена: ${upgrades[id].price}`;
+                btns[i].disabled = brains < upgrades[id].price;
+            });
+        }
+
+        update();
+        updateInvUI();
+    </script>
+</body>
+</html>
